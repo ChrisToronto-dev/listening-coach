@@ -1,5 +1,5 @@
 'use client';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Play, Pause, RotateCcw, Repeat2, Check, ChevronLeft, ChevronRight, BookOpen } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { formatTime, type VideoAttempt, type VideoView } from '@/lib/youtube';
@@ -35,8 +35,29 @@ export function YouTubePractice(props: Props) {
   const { status, start, end, loop, busy, count, label, answer, captions, attempt, transcript } = props;
   const shadowingOnly = props.shadowingOnly ?? false;
   const form = useRef<HTMLFormElement>(null);
+  const practiceRoot = useRef<HTMLDivElement>(null);
   const sentenceList = useRef<HTMLDivElement>(null);
+  const shortcuts = useRef({ ready: status.ready, busy, onPlay: props.onPlay, onReplay: props.onReplay, onRewind: props.onRewind });
   const checked = props.checkedSentences;
+  useEffect(() => {
+    shortcuts.current = { ready: status.ready, busy, onPlay: props.onPlay, onReplay: props.onReplay, onRewind: props.onRewind };
+  }, [status.ready, busy, props.onPlay, props.onReplay, props.onRewind]);
+  useEffect(() => {
+    function handleShortcut(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (!practiceRoot.current?.getClientRects().length) return;
+      const action = event.code || event.key;
+      if (!['F1', 'F2', 'F3', 'F4'].includes(action)) return;
+      event.preventDefault();
+      if (!shortcuts.current.ready || shortcuts.current.busy) return;
+      if (action === 'F4') {
+        if (!event.repeat) shortcuts.current.onPlay();
+      } else if (action === 'F1') shortcuts.current.onReplay();
+      else shortcuts.current.onRewind(action === 'F2' ? 3 : 5);
+    }
+    window.addEventListener('keydown', handleShortcut, true);
+    return () => window.removeEventListener('keydown', handleShortcut, true);
+  }, []);
   function centerCurrentSentence() {
     const list = sentenceList.current;
     const current = list?.querySelector<HTMLElement>('[data-current-sentence="true"]');
@@ -54,15 +75,15 @@ export function YouTubePractice(props: Props) {
   const canSubmit = count > 0 && !attempt && !busy && !!answer.trim();
   const playback = <div className="yt-practice-transport" role="group" aria-label="Practice playback">
     <div className="yt-play-buttons">
-      <button className="primary" disabled={!status.ready || busy} onClick={props.onPlay}>{status.playing ? <Pause size={18}/> : <Play size={18}/>} {status.playing ? 'Pause' : 'Play'}</button>
-      <button className="secondary" disabled={!status.ready || busy} onClick={props.onReplay} aria-keyshortcuts="Alt+R" title="Play from start (Alt/Option + R)"><RotateCcw size={17}/>Play from start</button>
-      <button className="secondary yt-rewind" disabled={!status.ready || busy} onClick={() => props.onRewind(3)} title="Go back 3 seconds" aria-label="Go back 3 seconds">−3s</button>
-      <button className="secondary yt-rewind" disabled={!status.ready || busy} onClick={() => props.onRewind(5)} title="Go back 5 seconds" aria-label="Go back 5 seconds">−5s</button>
+      <button className="primary" disabled={!status.ready || busy} onClick={props.onPlay} aria-keyshortcuts="F4" title="Play / pause (F4)">{status.playing ? <Pause size={18}/> : <Play size={18}/>} {status.playing ? 'Pause' : 'Play'} <span className="yt-hotkey">F4</span></button>
+      <button className="secondary" disabled={!status.ready || busy} onClick={props.onReplay} aria-keyshortcuts="F1 Alt+R" title="Play from start (F1 / Alt/Option + R)"><RotateCcw size={17}/>Play from start <span className="yt-hotkey">F1</span></button>
+      <button className="secondary yt-rewind" disabled={!status.ready || busy} onClick={() => props.onRewind(3)} aria-keyshortcuts="F2" title="Go back 3 seconds (F2)" aria-label="Go back 3 seconds, F2">−3s <span className="yt-hotkey">F2</span></button>
+      <button className="secondary yt-rewind" disabled={!status.ready || busy} onClick={() => props.onRewind(5)} aria-keyshortcuts="F3" title="Go back 5 seconds (F3)" aria-label="Go back 5 seconds, F3">−5s <span className="yt-hotkey">F3</span></button>
       <button className="yt-repeat" role="switch" aria-label="Repeat selection" aria-checked={loop} disabled={!status.ready || busy || !count} onClick={() => props.onLoop(!loop)}><Repeat2 size={17}/>Repeat <strong>{loop ? 'On' : 'Off'}</strong></button>
     </div>
     <div className="yt-playback-info"><span>{count ? `${sectionTime(start)} – ${sectionTime(end)} · ${sectionDuration(start, end)}` : 'Full video'}</span><small>{!status.ready ? 'Waiting for player' : loop ? 'Repeating your selection' : 'Repeat off · playback continues'}</small></div>
   </div>;
-  return <div className="yt-practice" onKeyDown={event => {
+  return <div ref={practiceRoot} className="yt-practice" onKeyDown={event => {
     if (event.nativeEvent.isComposing) return;
     if (event.altKey && event.code === 'KeyR') {
       event.preventDefault();
@@ -101,7 +122,7 @@ export function YouTubePractice(props: Props) {
         <label className="dictation-label">Your answer<textarea placeholder="Type everything you hear…" value={attempt?.answer ?? answer} readOnly={!!attempt} aria-describedby="practice-shortcuts" maxLength={20000} spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off" onChange={event => props.onAnswer(event.target.value)}/></label>
         <div className="yt-answer-options">
           <label className="check-label"><Checkbox checked={attempt?.captions ?? captions} disabled={!!attempt || busy} onCheckedChange={value => props.onCaptions(value === true)}/>I used captions or a hint</label>
-          <small id="practice-shortcuts">Alt/Option + R to replay · Ctrl/⌘ + Enter to check</small>
+          <small id="practice-shortcuts">F4 to play / pause · Alt/Option + R to replay · Ctrl/⌘ + Enter to check</small>
         </div>
         {attempt ? <div className="answer-feedback" role="status">
           <div className="yt-feedback-heading"><strong>{attempt.accuracy}% word match</strong><span>{attempt.captions ? 'Captions / hint used' : 'Without hints'}</span></div>

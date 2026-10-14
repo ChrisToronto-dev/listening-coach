@@ -40,6 +40,7 @@ export function NetflixStudy() {
   const [selectedSentences, setSelectedSentences] = useState<number[]>([]), [markedSentences, setMarkedSentences] = useState<number[]>([]), [focusedSentence, setFocusedSentence] = useState(0);
   const [answer, setAnswer] = useState(''), [usedCaptions, setUsedCaptions] = useState(false), [attempt, setAttempt] = useState<VideoAttempt>();
   const dirty = useRef(false), pending = useRef(false), initializedSource = useRef(''), captionPanel = useRef<HTMLDivElement>(null);
+  const linkedClipScrolled = useRef(false);
   const [extensionVersion, setExtensionVersion] = useState('');
   const sentences = practiceSource.sentences;
   const chosenSentences = selectedSentences.filter(index => !!sentences[index]);
@@ -66,6 +67,16 @@ export function NetflixStudy() {
     fetch('/api/netflix').then(async response => { if (response.status === 401) { if (live) setAuth(false); return; } const data = await response.json() as SavedClipsResponse; if (!response.ok) throw Error(data.error); if (live) setClips(data.clips); }).catch(e => { if (live) setError(e.message); });
     return () => { live = false; };
   }, []);
+  useEffect(() => {
+    if (linkedClipScrolled.current || !window.location.hash.startsWith('#saved-')) return;
+    const clip = document.getElementById(window.location.hash.slice(1));
+    if (!clip) return;
+    const frame = requestAnimationFrame(() => {
+      clip.scrollIntoView({ block: 'start' });
+      linkedClipScrolled.current = true;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [clips]);
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => { if (dirty.current) { event.preventDefault(); event.returnValue = ''; } };
     const leave = (event: Event) => { if (dirty.current && !window.confirm('You have unsaved Netflix notes. Leave this page?')) event.preventDefault(); };
@@ -212,7 +223,7 @@ export function NetflixStudy() {
         </Tabs>
         {message && <p role="status" className="netflix-practice-message">{message}</p>}
       </section>}
-      <section className="panel netflix-connect netflix-saved"><h3>Saved Netflix Sections <span className="muted">{clips.length}</span></h3>{clips.length === 0 ? <p className="muted">Saved sections and notes from connected videos appear here.</p> : clips.map(clip => <article className="netflix-clip" key={clip.id}><h4>{clip.title}</h4><p>{formatTime(clip.start)}–{formatTime(clip.end)}</p><p className="netflix-note">{clip.notes}</p><div className="button-row"><a className="text-button" href={`https://www.netflix.com/watch/${clip.watchId}`} target="_blank" rel="noreferrer">Open in Netflix<ExternalLink size={14}/></a><button className="secondary" disabled={busy || target?.watchId !== clip.watchId} onClick={() => loadClip(clip)}>Load section</button></div></article>)}</section>
+      <section className="panel netflix-connect netflix-saved"><h3>Saved Netflix Sections <span className="muted">{clips.length}</span></h3>{clips.length === 0 ? <p className="muted">Saved sections and notes from connected videos appear here.</p> : clips.map(clip => <article className="netflix-clip" id={`saved-${clip.id}`} key={clip.id}><h4>{clip.title}</h4><p>{formatTime(clip.start)}–{formatTime(clip.end)}</p><p className="netflix-note">{clip.notes}</p><div className="button-row"><a className="text-button" href={`https://www.netflix.com/watch/${clip.watchId}`} target="_blank" rel="noreferrer">Open in Netflix<ExternalLink size={14}/></a><button className="secondary" disabled={busy || target?.watchId !== clip.watchId} onClick={() => loadClip(clip)}>Load section</button></div></article>)}</section>
     </div>
   </div>;
 }

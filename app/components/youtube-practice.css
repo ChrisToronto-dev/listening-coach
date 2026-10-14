@@ -5,6 +5,7 @@
 .yt-practice-transport{position:sticky;top:12px;z-index:5;margin-bottom:20px;padding:16px;background:#f6f8ff;border:1px solid #dce4f5;border-radius:14px;box-shadow:0 5px 16px #243b6010}
 .yt-play-buttons{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .yt-play-buttons button{min-height:44px;white-space:nowrap;font-size:12px}
+.yt-hotkey{display:inline-block;margin-left:3px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font-size:9px;font-weight:700;line-height:1.2;opacity:.68}
 .yt-play-buttons .yt-rewind{min-width:52px;padding-inline:13px;font-variant-numeric:tabular-nums;color:#4f6282}
 .yt-play-buttons .yt-repeat{display:flex;align-items:center;gap:8px;padding:10px 13px;border:1px solid #dce3ef;border-radius:9px;background:#fff;color:#647591;margin-left:auto}
 .yt-repeat strong{font-size:10px;border-radius:12px;background:#edf0f6;padding:3px 7px}
