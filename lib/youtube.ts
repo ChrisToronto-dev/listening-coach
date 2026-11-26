@@ -1,5 +1,5 @@
 import { groupSentenceCues, type SentenceCue } from './sentence-cues.ts';
-export type Cue = { start: number; end: number; text: string };
+export type Cue = { start: number; end: number; text: string; identityStart?: number };
 export type VideoAttempt = { answer: string; accuracy: number; captions: boolean; createdAt: string; indexes?: number[]; sentenceIndexes?: number[] };
 export type VideoStudy = {
   captionSource?: 'youtube-auto' | 'youtube-captions';

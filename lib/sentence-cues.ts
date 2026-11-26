@@ -13,10 +13,11 @@ export function groupSentenceCues(cues: (Omit<Cue, 'text'> & { text?: string })[
   };
   for (const [index, cue] of cues.entries()) {
     if (cue.end <= cue.start) continue;
+    const keyStart = cue.identityStart ?? cue.start;
     const text = cue.text?.replace(/\s+/g, ' ').trim() ?? '';
     if (!text) {
       flush();
-      sentences.push({ key: `${cue.start}:hidden`, firstIndex: index, lastIndex: index, start: cue.start, end: cue.end, text: '' });
+      sentences.push({ key: `${keyStart}:hidden`, firstIndex: index, lastIndex: index, start: cue.start, end: cue.end, text: '' });
       continue;
     }
     if (pending && (cue.start - pending.end > 2.5 || cue.end - pending.start > 45 || pending.text.length + text.length > 580)) flush();
@@ -31,7 +32,7 @@ export function groupSentenceCues(cues: (Omit<Cue, 'text'> & { text?: string })[
       if (part) {
         const partStart = cue.start + (cue.end - cue.start) * cursor / text.length;
         const partEnd = cue.start + (cue.end - cue.start) * end / text.length;
-        if (!pending) pending = { key: `${cue.start}:${cursor}`, firstIndex: index, lastIndex: index, start: partStart, end: partEnd, text: part };
+        if (!pending) pending = { key: `${keyStart}:${cursor}`, firstIndex: index, lastIndex: index, start: partStart, end: partEnd, text: part };
         else { pending.text += ` ${part}`; pending.end = partEnd; pending.lastIndex = index; }
         flush();
       }
@@ -40,7 +41,7 @@ export function groupSentenceCues(cues: (Omit<Cue, 'text'> & { text?: string })[
     const tail = text.slice(cursor).trim();
     if (tail) {
       const start = cue.start + (cue.end - cue.start) * cursor / text.length;
-      if (!pending) pending = { key: `${cue.start}:${cursor}`, firstIndex: index, lastIndex: index, start, end: cue.end, text: tail };
+      if (!pending) pending = { key: `${keyStart}:${cursor}`, firstIndex: index, lastIndex: index, start, end: cue.end, text: tail };
       else { pending.text += ` ${tail}`; pending.end = cue.end; pending.lastIndex = index; }
     }
   }

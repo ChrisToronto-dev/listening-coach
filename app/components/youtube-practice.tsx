@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef } from 'react';
-import { Play, Pause, RotateCcw, Repeat2, Check, ChevronLeft, ChevronRight, BookOpen } from 'lucide-react';
+import { Play, Pause, RotateCcw, Repeat2, Check, ChevronLeft, ChevronRight, BookOpen, Eye } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { formatTime, type VideoAttempt, type VideoView } from '@/lib/youtube';
 import type { YouTubePlayerStatus } from './youtube-player';
@@ -11,11 +11,13 @@ type Props = {
   count: number; label: string; answer: string; captions: boolean; attempt?: VideoAttempt;
   transcript: string; hasPrevious: boolean; hasNext: boolean;
   sentences: VideoView['transcriptCues']; selectedSentenceIndexes: number[]; checkedSentences: number[];
+  playbackSentenceIndex?: number;
   onPlay: () => void; onReplay: () => void; onRewind: (seconds: number) => void; onLoop: (next: boolean) => void;
   onAnswer: (text: string) => void; onCaptions: (next: boolean) => void;
   onSubmit: () => void; onPrevious: () => void; onNext: () => void;
   onSelectRange: (start: number, end: number, repeat: boolean, sentenceIndexes?: number[]) => void;
   onSelectSentence: (index: number) => void; onToggleSentence: (index: number) => void; onClearSentences: () => void;
+  onRevealSentence?: (index: number) => void;
   onImport: () => void; onNotes: () => void;
   attemptStateLabel?: string; submitHelp?: string; feedbackHelp?: string;
   emptyTitle?: string; emptyBody?: string; emptyActionLabel?: string;
@@ -60,7 +62,8 @@ export function YouTubePractice(props: Props) {
   }, []);
   function centerCurrentSentence() {
     const list = sentenceList.current;
-    const current = list?.querySelector<HTMLElement>('[data-current-sentence="true"]');
+    const current = list?.querySelector<HTMLElement>('.is-at-playback-time')
+      ?? list?.querySelector<HTMLElement>('[data-current-sentence="true"]');
     if (list && current) list.scrollTop += current.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientHeight / 2;
   }
   const firstChecked = checked.length ? Math.min(...checked) : -1;
@@ -110,11 +113,21 @@ export function YouTubePractice(props: Props) {
         <summary>Choose sentences here <span>{checked.length ? `${checked.length} checked` : 'No sentences checked'}</span></summary>
         <p>{shadowingOnly ? 'All captured subtitles are shown. Click a sentence to shadow it now, or check several sentences to practice them together.' : 'Click a sentence to practice it now. Check several sentences, then use the checked section to practice them together.'}</p>
         <div className="yt-sentence-list" ref={sentenceList} role="group" aria-label="Practice sentence selection">
-          {props.sentences.map((sentence, index) => <div className={`yt-sentence-row ${checked.includes(index) ? 'is-checked' : ''} ${props.selectedSentenceIndexes.includes(index) ? 'is-current' : ''}`} key={`${sentence.key}:${index}`} data-current-sentence={index === props.selectedSentenceIndexes[0] ? 'true' : undefined}>
-            <input type="checkbox" aria-label={`Mark sentence ${index + 1}`} checked={checked.includes(index)} disabled={busy} onChange={() => props.onToggleSentence(index)}/>
-            <span className="yt-sentence-number">{index + 1}</span>
-            <button type="button" className="yt-sentence-detail" aria-current={props.selectedSentenceIndexes.includes(index) ? 'true' : undefined} disabled={busy} onClick={() => props.onSelectSentence(index)}><strong>{sentence.text || 'Listen first'}</strong><small>{sectionTime(sentence.start)} – {sectionTime(sentence.end)} · {sectionDuration(sentence.start, sentence.end)}</small></button>
-          </div>)}
+          {props.sentences.map((sentence, index) => {
+            const selected = props.selectedSentenceIndexes.includes(index);
+            const marked = checked.includes(index);
+            const atPlaybackTime = index === props.playbackSentenceIndex;
+            const current = atPlaybackTime ? 'time' : props.playbackSentenceIndex === undefined && selected ? 'true' : undefined;
+            return <div className={`yt-sentence-row${marked ? ' is-checked' : ''}${selected ? ' is-current' : ''}${atPlaybackTime ? ' is-at-playback-time' : ''}`} key={`${sentence.key}:${index}`} data-current-sentence={index === props.selectedSentenceIndexes[0] ? 'true' : undefined}>
+              <input type="checkbox" aria-label={`Mark sentence ${index + 1}`} checked={marked} disabled={busy} onChange={() => props.onToggleSentence(index)}/>
+              <span className="yt-sentence-number">{index + 1}</span>
+              <button type="button" className="yt-sentence-detail" aria-current={current} disabled={busy} onClick={() => props.onSelectSentence(index)}>
+                <strong>{sentence.text || 'Listen first'}</strong>
+                <small>{sectionTime(sentence.start)} – {sectionTime(sentence.end)} · {sectionDuration(sentence.start, sentence.end)}{atPlaybackTime && <span className="yt-sentence-now">Now</span>}</small>
+              </button>
+              {props.onRevealSentence && <button type="button" className="yt-sentence-reveal" disabled={busy || !!sentence.text} aria-label={sentence.text ? `Sentence ${index + 1} is visible` : `See sentence ${index + 1}`} onClick={() => props.onRevealSentence?.(index)}><Eye size={14}/>{sentence.text ? 'Visible' : 'See sentence'}</button>}
+            </div>;
+          })}
         </div>
       </details>}
       {playback}

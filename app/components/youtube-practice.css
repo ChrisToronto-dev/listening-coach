@@ -30,6 +30,14 @@
 .yt-sentence-row{display:flex;gap:11px;align-items:center;padding:9px 12px;border-bottom:1px solid #edf1f7}.yt-sentence-row:last-child{border-bottom:0}.yt-sentence-row.is-checked{background:#edf2ff}.yt-sentence-row.is-current{box-shadow:inset 3px 0 #4059ef}
 .yt-sentence-row input{width:17px;height:17px;flex:none;accent-color:#4059ef;cursor:pointer}.yt-sentence-number{width:27px;flex:none;font-size:11px;color:#8492aa;font-variant-numeric:tabular-nums}
 .yt-sentence-detail{min-width:0;flex:1;padding:0;text-align:left;cursor:pointer}.yt-sentence-detail:hover strong{color:#4059ef}.yt-sentence-detail strong{display:block;font-size:12px;font-weight:500;color:#506485;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.yt-sentence-detail small{display:block;margin-top:3px;font-size:10px;color:#8797af;font-variant-numeric:tabular-nums}
+.yt-sentence-row.is-at-playback-time{background:#e5f5ee}
+.yt-sentence-row.is-at-playback-time .yt-sentence-detail strong{color:#195844;font-weight:650}
+.yt-sentence-row.is-at-playback-time .yt-sentence-detail small{color:#376856}
+.yt-sentence-now{margin-inline-start:7px;color:#195844;font-weight:700;white-space:nowrap}
+.yt-sentence-reveal{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex-shrink:0;min-height:34px;padding:7px 9px;border:1px solid #cfd9f0;border-radius:7px;background:#f2f5ff;color:#506bb3;font-size:10px;font-weight:600;white-space:nowrap}
+.yt-sentence-reveal:hover:not(:disabled){background:#e6edff;border-color:#a4b5e3}.yt-sentence-reveal:disabled{color:#8391aa;background:#f6f8fc;border-color:#e7ecf4;opacity:1;cursor:default}
+.yt-sentence-row:has(.yt-sentence-reveal) .yt-sentence-detail strong{white-space:normal;overflow:visible;overflow-wrap:anywhere}
+@media(max-width:450px){.yt-sentence-row:has(.yt-sentence-reveal){gap:7px;padding:9px 8px}.yt-sentence-reveal{padding:7px;font-size:9px}.yt-sentence-reveal svg{display:none}}
 .yt-sentence-limit{display:block;margin:0 0 10px;color:#ad5a45}
 .yt-practice .dictation-label{display:block;font-size:13px;font-weight:600;color:#485b79}
 .yt-practice textarea{display:block;width:100%;min-height:190px;margin-top:10px;padding:18px;line-height:1.85;font-size:16px;resize:vertical;background:#fcfdff;border:1px solid #d8e1ef;border-radius:12px}

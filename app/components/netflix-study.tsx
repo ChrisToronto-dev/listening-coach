@@ -1,13 +1,15 @@
 'use client';
 /* eslint-disable @next/next/no-html-link-for-pages */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ExternalLink, Link2, Save, Tv } from 'lucide-react';
+import { ExternalLink, Link2, Save, Tv, Headphones, PencilLine, ChevronDown } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { NetflixSubtitles, type NetflixPracticeSource } from './netflix-subtitles';
 import { YouTubePractice } from './youtube-practice';
 import { useMediaPracticeTime } from './use-media-practice-time';
+import { useNetflixSentenceVisibility } from './use-netflix-sentence-visibility';
 import { score } from '@/lib/core';
-import { formatTime, validRange, type VideoAttempt } from '@/lib/youtube';
+import { formatTime, validRange } from '@/lib/youtube';
+import { netflixDictationSelection, netflixSentenceKey, type NetflixDictationResponse } from '@/lib/netflix-dictation';
 import type { NetflixClip, NetflixTab, NetflixStatus } from '@/lib/netflix';
 import './netflix-study.css';
 
@@ -38,7 +40,9 @@ export function NetflixStudy() {
   const [clips, setClips] = useState<NetflixClip[]>([]), [auth, setAuth] = useState(true), [tab, setTab] = useState('practice');
   const [practiceSource, setPracticeSource] = useState<NetflixPracticeSource>({ id: '', sentences: [] });
   const [selectedSentences, setSelectedSentences] = useState<number[]>([]), [markedSentences, setMarkedSentences] = useState<number[]>([]), [focusedSentence, setFocusedSentence] = useState(0);
-  const [answer, setAnswer] = useState(''), [usedCaptions, setUsedCaptions] = useState(false), [attempt, setAttempt] = useState<VideoAttempt>();
+  const [practiceMode, setPracticeMode] = useState<'dictation' | 'shadowing'>('dictation');
+  const [responses, setResponses] = useState<Record<string, NetflixDictationResponse>>({});
+  const [showCaptionTools, setShowCaptionTools] = useState(false);
   const dirty = useRef(false), pending = useRef(false), initializedSource = useRef(''), captionPanel = useRef<HTMLDivElement>(null);
   const linkedClipScrolled = useRef(false);
   const [extensionVersion, setExtensionVersion] = useState('');
@@ -46,7 +50,15 @@ export function NetflixStudy() {
   const chosenSentences = selectedSentences.filter(index => !!sentences[index]);
   const practiceStart = sentences[chosenSentences[0]]?.start ?? start;
   const practiceEnd = sentences[chosenSentences.at(-1) ?? -1]?.end ?? end;
-  const practiceText = chosenSentences.map(index => sentences[index]?.text).filter(Boolean).join(' ');
+  const dictation = netflixDictationSelection(target?.watchId ?? '', practiceSource.id, sentences, chosenSentences);
+  const sentenceVisibility = useNetflixSentenceVisibility(target?.watchId ?? '');
+  const response = responses[dictation.key];
+  const answer = response?.answer ?? '', attempt = response?.attempt;
+  const revealedSentenceKeys = new Set([...sentenceVisibility.keys, ...Object.values(responses).flatMap(item => item.revealedSentenceKeys ?? [])]);
+  const usedCaptions = !!response?.captions || dictation.sentenceKeys.some(key => revealedSentenceKeys.has(key));
+  const practiceSentences = practiceMode === 'shadowing' ? sentences : sentences.map(sentence => (
+    revealedSentenceKeys.has(netflixSentenceKey(target?.watchId ?? '', practiceSource.id, sentence)) ? sentence : { ...sentence, text: undefined }
+  ));
   const firstSentence = chosenSentences[0] ?? -1, lastSentence = chosenSentences.at(-1) ?? -1;
   const consecutiveSentences = chosenSentences.every((index, position) => position === 0 || index === chosenSentences[position - 1] + 1);
   const practiceLabel = chosenSentences.length ? consecutiveSentences ? `Sentence${chosenSentences.length > 1 ? 's' : ''} ${firstSentence + 1}${chosenSentences.length > 1 ? `–${lastSentence + 1}` : ''} of ${sentences.length}` : `${chosenSentences.length} selected sentences of ${sentences.length}` : `Sentence 0 of ${sentences.length}`;
@@ -104,7 +116,7 @@ export function NetflixStudy() {
     const index = current >= 0 ? current : Math.max(0, previous);
     const sentence = sentences[index];
     setFocusedSentence(index); setSelectedSentences([index]); setMarkedSentences([index]);
-    setStart(sentence.start); setEnd(sentence.end); setAnswer(''); setUsedCaptions(false); setAttempt(undefined);
+    setStart(sentence.start); setEnd(sentence.end); setShowCaptionTools(false);
   }, [practiceSource.id, sentences, status?.time]);
 
   async function command(action: string, extra: Record<string, unknown> = {}) {
@@ -117,10 +129,26 @@ export function NetflixStudy() {
     } catch (e) { setError((e as Error).message); return false; }
     finally { pending.current = false; setBusy(false); }
   }
-  function resetAnswer() { setAnswer(''); setUsedCaptions(false); setAttempt(undefined); }
+  function updateResponse(patch: Partial<NetflixDictationResponse>) {
+    setResponses(previous => ({ ...previous, [dictation.key]: { ...(previous[dictation.key] ?? { answer: '', captions: false }), ...patch } }));
+  }
+  function changePracticeMode(next: 'dictation' | 'shadowing') {
+    if (next === practiceMode) return;
+    if (chosenSentences.length) updateResponse({ captions: true });
+    setPracticeMode(next); setShowCaptionTools(false);
+  }
+  function openCaptionTools() {
+    if (practiceMode === 'dictation' && chosenSentences.length && !attempt) updateResponse({ captions: true });
+    setShowCaptionTools(true);
+    requestAnimationFrame(() => captionPanel.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }
+  function revealSentence(index: number) {
+    const sentence = sentences[index];
+    if (sentence && target) void sentenceVisibility.reveal([netflixSentenceKey(target.watchId, practiceSource.id, sentence)]);
+  }
   function selectSentence(index: number) {
     const sentence = sentences[index]; if (!sentence) return;
-    setFocusedSentence(index); setSelectedSentences([index]); setStart(sentence.start); setEnd(sentence.end); resetAnswer();
+    setFocusedSentence(index); setSelectedSentences([index]); setStart(sentence.start); setEnd(sentence.end); setShowCaptionTools(false);
     const loop = !!status?.loop;
     void (async () => {
       const applied = await command('range', { start: sentence.start, end: sentence.end, loop });
@@ -136,7 +164,7 @@ export function NetflixStudy() {
       ? [...new Set(selectedIndexes)].filter(index => !!sentences[index]).sort((a, b) => a - b)
       : sentences.map((sentence, index) => ({ sentence, index })).filter(({ sentence }) => sentence.start < to && sentence.end > from).map(({ index }) => index);
     if (!indexes.length) return;
-    setSelectedSentences(indexes); setMarkedSentences(indexes); setFocusedSentence(indexes[0]); setStart(from); setEnd(to); resetAnswer();
+    setSelectedSentences(indexes); setMarkedSentences(indexes); setFocusedSentence(indexes[0]); setStart(from); setEnd(to); setShowCaptionTools(false);
     const applied = await command('range', { start: from, end: to, loop: repeat });
     if (!applied) return;
     if (repeat) setMessage('Repeating the selected caption section.');
@@ -168,9 +196,14 @@ export function NetflixStudy() {
     await command('seek', { time: destination });
   }
   function submitAnswer() {
-    if (!answer.trim() || !practiceText) return;
+    if (!answer.trim() || !dictation.text || attempt || busy || practiceMode !== 'dictation') return;
     void command('pause');
-    setAttempt({ answer, accuracy: score(answer, practiceText), captions: usedCaptions, createdAt: new Date().toISOString(), sentenceIndexes: chosenSentences });
+    updateResponse({
+      attempt: { answer, accuracy: score(answer, dictation.text), captions: usedCaptions, createdAt: new Date().toISOString(), sentenceIndexes: dictation.indexes },
+      referenceText: dictation.text,
+      revealedSentenceKeys: dictation.sentenceKeys,
+    });
+    void sentenceVisibility.reveal(dictation.sentenceKeys);
   }
   async function save() {
     if (!target || !validRange(practiceStart, practiceEnd) || !title.trim() || pending.current) { setError('Check the connected video title and section.'); return; }
@@ -184,22 +217,25 @@ export function NetflixStudy() {
     if (dirty.current && !window.confirm('Discard unsaved notes and switch videos?')) return;
     dirty.current = false; initializedSource.current = ''; setPracticeSource({ id: '', sentences: [] });
     setTarget(video); setStatus(null); setTitle(video.title); setStart(0); setEnd(30); setNotes(''); setMessage('Connecting…');
-    setSelectedSentences([]); setMarkedSentences([]); resetAnswer(); setTab('practice');
+    setSelectedSentences([]); setMarkedSentences([]); setShowCaptionTools(false); setTab('practice');
   }
   function loadClip(clip: NetflixClip) {
     if (dirty.current && !window.confirm('Replace your unsaved notes?')) return;
     const indexes = sentences.map((sentence, index) => ({ sentence, index })).filter(({ sentence }) => sentence.start < clip.end && sentence.end > clip.start).map(({ index }) => index);
-    setStart(clip.start); setEnd(clip.end); setTitle(clip.title); setNotes(clip.notes); dirty.current = false; resetAnswer();
+    setStart(clip.start); setEnd(clip.end); setTitle(clip.title); setNotes(clip.notes); dirty.current = false; setShowCaptionTools(false);
     if (indexes.length) { setSelectedSentences(indexes); setMarkedSentences(indexes); setFocusedSentence(indexes[0]); }
     setTab('practice'); setMessage('Saved section loaded. Turn on Repeat when you are ready.');
   }
   const playerStatus = { ready: !!status?.ready, playing: status?.paused === false, time: status?.time ?? 0, duration: status?.duration ?? 0 };
+  const playbackSentenceIndex = status?.ready && status.watchId === target?.watchId
+    ? sentences.findLastIndex(sentence => sentence.start <= status.time && status.time < sentence.end)
+    : -1;
   useMediaPracticeTime('netflix', !!target && !!status?.ready && !status.paused);
   return <div className="youtube-study netflix-study">
     <div className="youtube-toolbar"><div><span className="eyebrow">NETFLIX LISTENING</span><h2>Practice Listening with Netflix</h2></div><a className="secondary" href="https://www.netflix.com/login" target="_blank" rel="noreferrer">Open Netflix<ExternalLink size={16}/></a></div>
     <div className="video-main">
       <section className="panel video-main-panel netflix-connect netflix-player-panel">
-        <div className="video-title"><span className="eyebrow"><Tv size={18}/> ORIGINAL AUDIO · NETFLIX</span><h2>{target?.title ?? 'Connect a Netflix video'}</h2><p>Choose a caption, shadow the line aloud, and repeat difficult sections at your pace.</p></div>
+        <div className="video-title"><span className="eyebrow"><Tv size={18}/> ORIGINAL AUDIO · NETFLIX</span><h2>{target?.title ?? 'Connect a Netflix video'}</h2><p>Choose a section, write what you hear, or shadow the lines aloud at your pace.</p></div>
         <div className="button-row"><a className="primary" href="https://www.netflix.com/login" target="_blank" rel="noreferrer">Open Netflix / Sign in<ExternalLink size={16}/></a><button className="secondary" disabled={busy} onClick={refresh}><Link2 size={16}/>{installed ? 'Refresh video list' : 'Check extension connection'}</button></div>
         <details open={!installed}><summary>Install extension / Update to 0.2.2</summary><p>Version 0.2.2 connects from localhost or 127.0.0.1 on any local port. If the extension is already installed, replace its files with the ZIP below, refresh it on the extension management page, then refresh Netflix and the learning app.</p><ol>
           <li>Open this learning app in regular Chrome at its local address, such as <code>http://localhost:3000/netflix</code>.</li>
@@ -216,8 +252,13 @@ export function NetflixStudy() {
       {target && <section className="panel video-practice netflix-learning-panel">
         <Tabs value={tab} onValueChange={setTab}><TabsList className="video-tabs"><TabsTrigger value="practice">Practice</TabsTrigger><TabsTrigger value="notes">My Notes</TabsTrigger></TabsList>
           <TabsContent value="practice">
-            <YouTubePractice shadowingOnly status={playerStatus} start={practiceStart} end={practiceEnd} loop={!!status?.loop} busy={busy} count={chosenSentences.length} label={practiceLabel} answer={answer} captions={usedCaptions} attempt={attempt} transcript={practiceText} sentences={sentences} selectedSentenceIndexes={chosenSentences} checkedSentences={markedSentences} hasPrevious={focusedSentence > 0} hasNext={focusedSentence < sentences.length - 1} onPlay={() => void playPause()} onReplay={() => void replay()} onRewind={seconds => void rewind(seconds)} onLoop={next => void apply(next)} onAnswer={setAnswer} onCaptions={setUsedCaptions} onSubmit={submitAnswer} onPrevious={() => selectSentence(focusedSentence - 1)} onNext={() => selectSentence(focusedSentence + 1)} onSelectRange={(from, to, repeat, indexes) => void selectPracticeRange(from, to, repeat, indexes)} onSelectSentence={selectSentence} onToggleSentence={toggleMarkedSentence} onClearSentences={() => setMarkedSentences([])} onImport={() => captionPanel.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} onNotes={() => setTab('notes')} emptyTitle="Capture subtitles to start shadowing." emptyBody="Turn on Netflix captions and play the video, or upload a VTT/SRT file below. Captured sentences will appear here automatically." emptyActionLabel="Open caption tools"/>
-            <div ref={captionPanel} className="netflix-caption-tools"><NetflixSubtitles key={target.watchId} watchId={target.watchId} title={target.title} liveSubtitle={status?.subtitle} time={status?.time ?? 0} connected={!!status?.ready && status.watchId === target.watchId} onPracticeSource={updatePracticeSource} onNote={text => { setNotes(value => (value + '\n' + text).trim().slice(0, 20000)); dirty.current = true; setMessage('Sentence added to notes.'); }}/></div>
+            <div className="nf-practice-mode" role="group" aria-label="Netflix practice mode"><button type="button" aria-pressed={practiceMode === 'dictation'} onClick={() => changePracticeMode('dictation')}><PencilLine size={16}/>Dictation</button><button type="button" aria-pressed={practiceMode === 'shadowing'} onClick={() => changePracticeMode('shadowing')}><Headphones size={16}/>Shadowing</button><p>{practiceMode === 'dictation' ? 'Listen first. Captions stay hidden until you check your answer.' : 'Read the captions, repeat the lines, and match the speaker.'}</p></div>
+            <YouTubePractice shadowingOnly={practiceMode === 'shadowing'} status={playerStatus} start={practiceStart} end={practiceEnd} loop={!!status?.loop} busy={busy} count={chosenSentences.length} label={practiceLabel} answer={answer} captions={usedCaptions} attempt={attempt} transcript={response?.referenceText ?? dictation.text} sentences={practiceSentences} playbackSentenceIndex={playbackSentenceIndex} selectedSentenceIndexes={chosenSentences} checkedSentences={markedSentences} hasPrevious={focusedSentence > 0} hasNext={focusedSentence < sentences.length - 1} onPlay={() => void playPause()} onReplay={() => void replay()} onRewind={seconds => void rewind(seconds)} onLoop={next => void apply(next)} onAnswer={text => updateResponse({ answer: text })} onCaptions={value => updateResponse({ captions: value })} onSubmit={submitAnswer} onPrevious={() => selectSentence(focusedSentence - 1)} onNext={() => selectSentence(focusedSentence + 1)} onSelectRange={(from, to, repeat, indexes) => void selectPracticeRange(from, to, repeat, indexes)} onSelectSentence={selectSentence} onRevealSentence={revealSentence} onToggleSentence={toggleMarkedSentence} onClearSentences={() => setMarkedSentences([])} onImport={openCaptionTools} onNotes={() => setTab('notes')} attemptStateLabel="Answer checked" submitHelp="Your answer is kept for this section while this page stays open." feedbackHelp="Checked against the selected sentences only. Your answer and result remain here when you switch sections during this visit." emptyTitle={practiceMode === 'dictation' ? 'Capture subtitles to start dictation.' : 'Capture subtitles to start shadowing.'} emptyBody="Turn on Netflix captions and play the video, or upload a VTT/SRT file below. Captured sentences will appear here automatically." emptyActionLabel="Open caption tools"/>
+            {sentenceVisibility.error && <p role="alert" className="player-error">{sentenceVisibility.error} <button type="button" onClick={() => void sentenceVisibility.reveal(sentenceVisibility.keys)}>Try saving again</button></p>}
+            <div ref={captionPanel} className="netflix-caption-tools">
+              {practiceMode === 'dictation' && <div className="nf-dictation-hints"><button type="button" className="secondary" aria-expanded={showCaptionTools} aria-controls="netflix-caption-tools-content" onClick={() => showCaptionTools ? setShowCaptionTools(false) : openCaptionTools()}><ChevronDown size={16}/>{showCaptionTools ? 'Hide caption tools' : 'Caption tools & hints'}</button><small>Opening captions before checking your answer counts as a hint. Caption recording continues while hidden.</small></div>}
+              <div id="netflix-caption-tools-content" hidden={practiceMode === 'dictation' && !showCaptionTools}><NetflixSubtitles key={target.watchId} watchId={target.watchId} title={target.title} liveSubtitle={status?.subtitle} time={status?.time ?? 0} connected={!!status?.ready && status.watchId === target.watchId} onPracticeSource={updatePracticeSource} onNote={text => { setNotes(value => (value + '\n' + text).trim().slice(0, 20000)); dirty.current = true; setMessage('Sentence added to notes.'); }}/></div>
+            </div>
           </TabsContent>
           <TabsContent value="notes"><div className="panel-heading"><div><span className="nf-overline">STUDY NOTES</span><h3>Lines to hear again and expressions to remember</h3></div></div><label className="netflix-title">Title to save<input value={title} maxLength={200} onChange={event => { setTitle(event.target.value); dirty.current = true; }}/></label><textarea className="video-notes" aria-label="Netflix practice notes" value={notes} maxLength={20000} onChange={event => { setNotes(event.target.value); dirty.current = true; }} placeholder="Write what you heard or expressions you want to remember."/><div className="button-row"><button className="primary" disabled={busy || !auth} onClick={save}><Save size={17}/>Save section and notes</button><button className="secondary" disabled={!status?.subtitle || busy} onClick={() => { setNotes(value => (value + `\n[${formatTime(status!.time)}] ${status!.subtitle}`).trim().slice(0, 20000)); dirty.current = true; }}>Add current caption to notes</button></div><small className="muted">The currently selected Practice section is saved with these notes.</small></TabsContent>
         </Tabs>

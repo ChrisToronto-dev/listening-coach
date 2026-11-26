@@ -3,6 +3,14 @@
 .netflix-player-panel .video-title>.eyebrow{display:flex;align-items:center;gap:8px;color:#b4424f}
 .netflix-player-panel .video-title>p{font-size:14px;color:#7d899f;line-height:1.8}
 .netflix-learning-panel{padding:25px}
+.nf-practice-mode{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px}
+.nf-practice-mode>button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:10px 15px;border:1px solid #e0e6f1;border-radius:9px;background:#f7f9fc;color:#74829b;font-size:13px;font-weight:600}
+.nf-practice-mode>button[aria-pressed=true]{background:#edf1ff;color:#4059df;border-color:#b9c6fa;box-shadow:0 2px 6px #4059df0c}
+.nf-practice-mode>button:focus-visible{outline:3px solid #9badfb;outline-offset:3px}
+.nf-practice-mode>p{flex-basis:100%;font-size:12px;line-height:1.7;color:#8491a8;margin:5px 0 0}
+.nf-dictation-hints{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.nf-dictation-hints>small{max-width:420px;font-size:11px;color:#8a96ab;line-height:1.7}
+.nf-dictation-hints:has(+div:not([hidden])){margin-bottom:24px}
 .netflix-caption-tools{scroll-margin-top:24px;margin-top:30px;padding-top:28px;border-top:1px solid #e7eaf1}
 .netflix-caption-tools .nf-subtitles{margin-top:0;padding-top:0;border-top:0}
 .netflix-practice-message{margin:20px 0 0;padding:13px 15px;border-radius:9px;background:#f3f6fc;color:#60708e;font-size:12px;line-height:1.7}

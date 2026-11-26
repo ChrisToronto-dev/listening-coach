@@ -5,6 +5,7 @@ import { formatTime, parseTranscript, type Cue } from '@/lib/youtube';
 import { currentSubtitles } from '@/lib/timed-subtitles';
 import { groupSentenceCues, type SentenceCue } from '@/lib/sentence-cues';
 import { useNetflixCaptions } from './use-netflix-captions';
+import { netflixCaptionFileId } from '@/lib/netflix-dictation';
 
 export type NetflixPracticeSource = { id: string; sentences: SentenceCue[] };
 
@@ -16,7 +17,7 @@ export function NetflixSubtitles({ watchId, title, liveSubtitle = '', time, conn
   const [cues, setCues] = useState<Cue[]>([]), [name, setName] = useState(''), [offset, setOffset] = useState(0);
   const [shown, setShown] = useState(true), [error, setError] = useState(''), [loading, setLoading] = useState(false);
   const [source, setSource] = useState<'recorded' | 'file'>('recorded');
-  const [fileVersion, setFileVersion] = useState(0);
+  const [fileId, setFileId] = useState('');
   const recording = useNetflixCaptions(watchId, title, time, liveSubtitle, connected);
   const input = useRef<HTMLInputElement>(null), generation = useRef(0);
   useEffect(() => () => { generation.current++; }, []);
@@ -27,15 +28,16 @@ export function NetflixSubtitles({ watchId, title, liveSubtitle = '', time, conn
     try {
       if (file.size > 1_500_000) throw Error('Choose a VTT/SRT file under 1.5 MB.');
       const parsed = parseTranscript(await file.text(), { maxCues: 5000, maxLength: 1_500_000, allowOverlap: true });
+      const id = await netflixCaptionFileId(parsed);
       if (version !== generation.current) return;
-      setCues(parsed); setName(file.name); setOffset(0); setSource('file'); setFileVersion(v => v + 1);
+      setCues(parsed); setName(file.name); setOffset(0); setSource('file'); setFileId(id);
     } catch (e) { if (version === generation.current) setError((e as Error).message); }
     finally { if (version === generation.current) setLoading(false); }
   }
   const active = useMemo(() => source === 'recorded' ? recording.track?.cues ?? [] : cues, [source, recording.track?.cues, cues]);
   const delay = source === 'file' ? offset : 0;
   const practiceSentences = useMemo(() => groupSentenceCues(active).map(sentence => ({ ...sentence, start: Math.max(0, sentence.start + delay), end: Math.max(0, sentence.end + delay) })), [active, delay]);
-  const practiceSourceId = source === 'recorded' ? `recorded:${watchId}` : `file:${fileVersion}:${offset}`;
+  const practiceSourceId = source === 'recorded' ? `recorded:${watchId}` : `file:${fileId}:${offset}`;
   useEffect(() => { onPracticeSource({ id: practiceSourceId, sentences: practiceSentences }); }, [onPracticeSource, practiceSourceId, practiceSentences]);
   const current = connected ? currentSubtitles(active, time, delay) : [];
   const currentText = source === 'recorded' && connected && liveSubtitle.trim() ? liveSubtitle : current.map(c => c.text).join('\n');
