@@ -27,6 +27,24 @@
 .yt-sentence-picker summary span{font-size:11px;font-weight:500;color:#7487a5}
 .yt-sentence-picker>p{margin:11px 0 13px;font-size:11px;line-height:1.6;color:#7e8da4}
 .yt-sentence-list{max-height:220px;overflow-y:auto;overscroll-behavior:contain;border:1px solid #e4eaf4;border-radius:9px;background:#fff}
+.yt-sentence-resize {
+  display: grid;
+  place-items: center;
+  min-height: 24px;
+  margin-top: 3px;
+  border-radius: 6px;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+}
+.yt-sentence-resize::before {
+  content: '';
+  width: 30px;
+  height: 7px;
+  border-block: 2px solid #7184a7;
+}
+.yt-sentence-resize:hover, .yt-sentence-resize:active, .yt-sentence-resize:focus-visible { background: #edf2ff; }
+.yt-sentence-resize:focus-visible { outline: 2px solid #5269b1; }
 .yt-sentence-row{display:flex;gap:11px;align-items:center;padding:9px 12px;border-bottom:1px solid #edf1f7}.yt-sentence-row:last-child{border-bottom:0}.yt-sentence-row.is-checked{background:#edf2ff}.yt-sentence-row.is-current{box-shadow:inset 3px 0 #4059ef}
 .yt-sentence-row input{width:17px;height:17px;flex:none;accent-color:#4059ef;cursor:pointer}.yt-sentence-number{width:27px;flex:none;font-size:11px;color:#8492aa;font-variant-numeric:tabular-nums}
 .yt-sentence-detail{min-width:0;flex:1;padding:0;text-align:left;cursor:pointer}.yt-sentence-detail:hover strong{color:#4059ef}.yt-sentence-detail strong{display:block;font-size:12px;font-weight:500;color:#506485;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.yt-sentence-detail small{display:block;margin-top:3px;font-size:10px;color:#8797af;font-variant-numeric:tabular-nums}

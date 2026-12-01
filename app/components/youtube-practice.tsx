@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Play, Pause, RotateCcw, Repeat2, Check, ChevronLeft, ChevronRight, BookOpen, Eye } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { formatTime, type VideoAttempt, type VideoView } from '@/lib/youtube';
@@ -12,6 +12,7 @@ type Props = {
   transcript: string; hasPrevious: boolean; hasNext: boolean;
   sentences: VideoView['transcriptCues']; selectedSentenceIndexes: number[]; checkedSentences: number[];
   playbackSentenceIndex?: number;
+  resizableSentenceList?: boolean;
   onPlay: () => void; onReplay: () => void; onRewind: (seconds: number) => void; onLoop: (next: boolean) => void;
   onAnswer: (text: string) => void; onCaptions: (next: boolean) => void;
   onSubmit: () => void; onPrevious: () => void; onNext: () => void;
@@ -23,6 +24,10 @@ type Props = {
   emptyTitle?: string; emptyBody?: string; emptyActionLabel?: string;
   shadowingOnly?: boolean;
 };
+
+const defaultSentenceListHeight = 220;
+const minSentenceListHeight = 110;
+const maxSentenceListHeight = 720;
 
 function sectionTime(seconds: number) {
   return `${formatTime(seconds)}.${String(Math.floor((seconds % 1) * 10))}`;
@@ -39,6 +44,9 @@ export function YouTubePractice(props: Props) {
   const form = useRef<HTMLFormElement>(null);
   const practiceRoot = useRef<HTMLDivElement>(null);
   const sentenceList = useRef<HTMLDivElement>(null);
+  const sentenceListId = useId();
+  const [sentenceListHeight, setSentenceListHeight] = useState(defaultSentenceListHeight);
+  const resizeDrag = useRef<{ pointerId: number; startY: number; startHeight: number } | null>(null);
   const shortcuts = useRef({ ready: status.ready, busy, onPlay: props.onPlay, onReplay: props.onReplay, onRewind: props.onRewind });
   const checked = props.checkedSentences;
   useEffect(() => {
@@ -65,6 +73,9 @@ export function YouTubePractice(props: Props) {
     const current = list?.querySelector<HTMLElement>('.is-at-playback-time')
       ?? list?.querySelector<HTMLElement>('[data-current-sentence="true"]');
     if (list && current) list.scrollTop += current.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientHeight / 2;
+  }
+  function resizeSentenceList(height: number) {
+    setSentenceListHeight(Math.round(Math.max(minSentenceListHeight, Math.min(maxSentenceListHeight, height))));
   }
   const firstChecked = checked.length ? Math.min(...checked) : -1;
   const lastChecked = checked.length ? Math.max(...checked) : -1;
@@ -112,7 +123,7 @@ export function YouTubePractice(props: Props) {
       {props.sentences.length > 0 && <details className="yt-sentence-picker" onToggle={event => {if(event.currentTarget.open) requestAnimationFrame(centerCurrentSentence);}}>
         <summary>Choose sentences here <span>{checked.length ? `${checked.length} checked` : 'No sentences checked'}</span></summary>
         <p>{shadowingOnly ? 'All captured subtitles are shown. Click a sentence to shadow it now, or check several sentences to practice them together.' : 'Click a sentence to practice it now. Check several sentences, then use the checked section to practice them together.'}</p>
-        <div className="yt-sentence-list" ref={sentenceList} role="group" aria-label="Practice sentence selection">
+        <div id={sentenceListId} className="yt-sentence-list" ref={sentenceList} role="group" aria-label="Practice sentence selection" style={props.resizableSentenceList ? { maxHeight: sentenceListHeight } : undefined}>
           {props.sentences.map((sentence, index) => {
             const selected = props.selectedSentenceIndexes.includes(index);
             const marked = checked.includes(index);
@@ -129,6 +140,37 @@ export function YouTubePractice(props: Props) {
             </div>;
           })}
         </div>
+        {props.resizableSentenceList && <div
+          className="yt-sentence-resize"
+          role="separator"
+          aria-label="Resize sentence list"
+          aria-controls={sentenceListId}
+          aria-orientation="horizontal"
+          aria-valuemin={minSentenceListHeight}
+          aria-valuemax={maxSentenceListHeight}
+          aria-valuenow={sentenceListHeight}
+          title="Drag up or down to resize the sentence list"
+          tabIndex={0}
+          onPointerDown={event => {
+            if (!event.isPrimary || event.button !== 0) return;
+            const startHeight = sentenceList.current?.getBoundingClientRect().height ?? sentenceListHeight;
+            resizeDrag.current = { pointerId: event.pointerId, startY: event.clientY, startHeight };
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }}
+          onPointerMove={event => {
+            const drag = resizeDrag.current;
+            if (drag?.pointerId === event.pointerId) resizeSentenceList(drag.startHeight + event.clientY - drag.startY);
+          }}
+          onLostPointerCapture={() => { resizeDrag.current = null; }}
+          onKeyDown={event => {
+            if (event.key === 'ArrowDown') resizeSentenceList(sentenceListHeight + 30);
+            else if (event.key === 'ArrowUp') resizeSentenceList(sentenceListHeight - 30);
+            else if (event.key === 'Home') resizeSentenceList(minSentenceListHeight);
+            else if (event.key === 'End') resizeSentenceList(maxSentenceListHeight);
+            else return;
+            event.preventDefault();
+          }}
+        />}
       </details>}
       {playback}
       {!shadowingOnly && <form ref={form} onSubmit={event => {event.preventDefault(); if (canSubmit) props.onSubmit();}}>
